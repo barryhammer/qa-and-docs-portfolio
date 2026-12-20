@@ -1,0 +1,100 @@
+= Modem Network Parameters Configuration Guide (Helios-IoT X1)
+:toc: left
+:toc-title: Table of Contents
+:toclevels: 3
+:sectnums:
+
+== About This Document
+
+This guide describes how to configure network and DNS parameters for the **Helios-IoT X1** cellular IoT modem chipset. It is intended for embedded firmware engineers, QA automation specialists, and system integrators provisioning devices for LTE-M and NB-IoT deployments.
+
+[NOTE]
+====
+This is a fictional technical writing sample created for portfolio demonstration purposes. All chipset names, AT command parameters, and behaviors are illustrative.
+====
+
+== Acronyms
+
+The following is a list of the acronyms used throughout this document.
+
+[cols="1,3", options="header"]
+|===
+| Acronym | Definition
+
+| *APN* | Access Point Name
+| *DNS* | Domain Name System
+| *FQDN* | Fully Qualified Domain Name
+| *IC* | Integrated Circuit
+| *LTE-M* | Long-Term Evolution for Machines
+| *NB-IoT* | Narrowband Internet of Things
+| *PDN* | Packet Data Network
+| *UDP* | User Datagram Protocol
+|===
+
+== Configurations
+
+Users typically modify the network and DNS configuration parameters to tailor how the **Helios-IoT X1** modem connects to cellular networks and resolves hostnames for their specific IoT deployment. For example, you may want to update these settings to assign a carrier Access Point Name, specify a primary DNS server, choose the PDN IP version, control international roaming behavior, or tune DNS query timeouts, retry limits, caching, and transport protocols.
+
+All the parameters in this table can be changed by using the `AT%SETACFG` command.
+
+[cols="1,3", options="header"]
+|===
+| Block | Field
+
+| *network*
+a|
+* *apn_name* – String defining the cellular Access Point Name assigned by the carrier.
+* *dns_server* – IPv4 or IPv6 address of the primary DNS server used for hostname resolution.
+* *ip_type* – PDN IP version (`IP`, `IPV6`, or `IPV4V6`).
+* *roaming_mode* – Enables or disables international roaming (`enable` or `disable`).
+
+| *dns_params*
+a|
+* *query_timeout* – Timeout in seconds before a pending DNS query is considered failed (default: `5`).
+* *max_retries* – Maximum number of retry attempts after a failed DNS lookup (default: `3`).
+* *cache_ttl* – Time-to-live override in seconds for cached DNS entries (`0` disables caching).
+* *transport_proto* – Transport protocol used for DNS queries (`udp` or `tcp`).
+|===
+
+=== Configuring Parameters
+
+To update a parameter, issue the `AT%SETACFG` command with the target *Block*, *Field*, and desired value.
+
+[source,at]
+----
+AT%SETACFG="<block>.<field>","<value>"
+----
+
+The following example sets the primary *dns_server* inside the *network* block and configures the *max_retries* field inside the *dns_params* block:
+
+[source,at]
+----
+AT%SETACFG="network.dns_server","8.8.8.8"
+OK
+
+AT%SETACFG="dns_params.max_retries","4"
+OK
+----
+
+== DNS Query and Retry Mechanism
+
+When the application layer requests hostname resolution, the **Helios-IoT X1** modem executes the following resolution workflow:
+
+* The modem first checks the local DNS cache if *cache_ttl* is greater than `0`.
+* If no valid cached record exists, a DNS query is sent to the configured *dns_server* using the protocol specified in *transport_proto*.
+* A response timer starts immediately using the value defined in *query_timeout*.
+* If no response is received before *query_timeout* expires, the modem increments the retry counter and retransmits the query.
+* If the retry counter exceeds *max_retries*, the resolution request fails and returns an error code to the host IC.
+
+[source,at]
+----
+// Example: Configure a 3-second timeout and 2 retries over UDP
+AT%SETACFG="dns_params.query_timeout","3"
+OK
+
+AT%SETACFG="dns_params.max_retries","2"
+OK
+
+AT%SETACFG="dns_params.transport_proto","udp"
+OK
+----

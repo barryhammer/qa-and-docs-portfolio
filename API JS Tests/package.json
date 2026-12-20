@@ -1,0 +1,12 @@
+{
+  "name": "qa-api-mock-suite",
+  "version": "1.0.0",
+  "description": "Lightweight mock API server and QA test scripts for portfolio demonstration",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "request": "^2.88.2"
+  }
+}

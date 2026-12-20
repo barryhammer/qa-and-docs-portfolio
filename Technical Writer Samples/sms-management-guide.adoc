@@ -1,0 +1,112 @@
+= SMS Management Guide (Helios-IoT X1)
+:toc: left
+:toc-title: Table of Contents
+:toclevels: 3
+:sectnums:
+
+== About This Document
+
+This guide explains how host integrated circuits (ICs) can send, receive, and filter Short Message Service (SMS) messages using the **Helios-IoT X1** cellular IoT modem. It covers configuration parameters, message routing modes, and practical AT command examples.
+
+[NOTE]
+====
+This is a fictional technical writing sample created for portfolio demonstration purposes. All chipset names, AT command parameters, and behaviors are illustrative.
+====
+
+== Acronyms
+
+The following is a list of the acronyms used throughout this document.
+
+[cols="1,3", options="header"]
+|===
+| Acronym | Definition
+
+| *AT* | Attention (command set prefix)
+| *IC* | Integrated Circuit
+| *PDU* | Protocol Data Unit
+| *SIM* | Subscriber Identity Module
+| *SMS* | Short Message Service
+| *SMSC* | Short Message Service Center
+| *URC* | Unsolicited Result Code
+|===
+
+== Configurations
+
+Users typically modify the SMS configuration parameters to tailor how the **Helios-IoT X1** modem handles messaging for their specific IoT deployment. For example, you may want to update these settings to specify a carrier SMS Center address, control local message storage capacity, select the character encoding format for outbound text, enable real-time arrival notifications to the host IC, switch between text and PDU formats, decide whether incoming messages are stored or forwarded immediately, or restrict traffic to authorized senders.
+
+All SMS parameters in the table below can be changed using the `at%setacfg` command.
+
+[cols="1,3", options="header"]
+|===
+| Block | Field
+
+| *Config*
+a|
+* *smsc_address* – Phone number or address of the carrier SMS Center used for outbound messages.
+* *max_storage* – Maximum number of inbound SMS messages stored in local memory (default: `20`).
+* *encoding_type* – Character encoding format for outbound text messages (`GSM7` or `UCS2`).
+* *urc_notify* – Enables or disables unsolicited notifications to the host IC when an SMS arrives (`enable` or `disable`).
+
+| *Mode*
+a|
+* *sms_format* – Selects the SMS operating format (`text` or `pdu`).
+* *routing_mode* – Determines whether incoming messages are forwarded directly to the host IC (`forward`) or stored in modem memory (`store`).
+* *filter_enable* – Enables or disables sender-based SMS message filtering (`enable` or `disable`).
+* *auto_ack* – Automatically sends a delivery acknowledgment to the network upon receipt (`enable` or `disable`).
+|===
+
+=== Updating SMS Parameters
+
+Use the `at%setacfg` command to update fields in the *Config* or *Mode* blocks:
+
+[source,at]
+----
+at%setacfg="<Block>.<Field>","<value>"
+OK
+----
+
+== Examples
+
+The following examples demonstrate common host IC workflows for managing SMS traffic on the **Helios-IoT X1** modem.
+
+=== Sending a Short SMS
+
+Before sending a text-based SMS, ensure *sms_format* is set to `text` and *encoding_type* is configured for standard ASCII characters (`GSM7`):
+
+[source,at]
+----
+at%setacfg="Mode.sms_format","text"
+OK
+
+at%setacfg="Config.encoding_type","GSM7"
+OK
+
+// Send a short status SMS to a destination number
+AT+CMGS="+15550199"
+> Sensor heartbeat OK
+<Ctrl+Z>
++CMGS: 42
+OK
+----
+
+=== Filtering Messages
+
+To allow the host IC to process only messages from authorized senders, enable filtering in the *Mode* block and apply a whitelist rule:
+
+* Set *filter_enable* to `enable` so the modem evaluates incoming sender headers.
+* Set *routing_mode* to `forward` to deliver approved messages immediately via URC.
+* Enable *urc_notify* in the *Config* block so the host IC receives real-time alerts.
+
+[source,at]
+----
+at%setacfg="Mode.filter_enable","enable"
+OK
+
+at%setacfg="Mode.routing_mode","forward"
+OK
+
+at%setacfg="Config.urc_notify","enable"
+OK
+----
+
+When an unauthorized message arrives while *filter_enable* is active, the modem silently discards the payload and does not wake the host IC.
