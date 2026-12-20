@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <title>Film Details | Barry Hammer's Film Reviews</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">Barry Hammer's Film Reviews</a>
+      <nav aria-label="Main navigation">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card" id="film-container">
+      <p>Loading film details...</p>
+    </article>
+    <div style="text-align: center; margin-top: 1.5rem;">
+      <a class="button" href="index.html">Return to main page</a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      &copy; 2026 You Choose Movie Reviews. 
+    </div>
+  </footer>
+
+  <script>
+    async function resolveImageUrl(rawUrl) {
+      if (!rawUrl) return null;
+
+      // Local path (e.g., images/poster.jpg) or direct image URL
+      if (!rawUrl.includes("wikipedia.org/wiki/")) {
+        return rawUrl;
+      }
+
+      // Extract File:... name from Wikipedia viewer URL
+      const fileMatch = rawUrl.match(/File:([^#?]+)/i);
+      if (!fileMatch) return null;
+
+      const fileTitle = "File:" + decodeURIComponent(fileMatch[1]);
+      const apiUrl =
+        "https://en.wikipedia.org/w/api.php?action=query&titles=" +
+        encodeURIComponent(fileTitle) +
+        "&prop=imageinfo&iiprop=url&format=json&origin=*";
+
+      try {
+        const res = await fetch(apiUrl);
+        const data = await res.json();
+        const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
+        if (pages.length && pages[0].imageinfo && pages[0].imageinfo[0].url) {
+          return pages[0].imageinfo[0].url;
+        }
+      } catch (err) {
+        console.warn("Could not resolve Wikipedia image URL:", err);
+      }
+      return null;
+    }
+
+    async function loadFilm() {
+      const params = new URLSearchParams(window.location.search);
+      const id = Number(params.get("id"));
+      const container = document.getElementById("film-container");
+
+      try {
+        const [moviesRes, reviewsRes] = await Promise.all([
+          fetch("data/movies.json"),
+          fetch("data/reviews.json")
+        ]);
+        const movies = (await moviesRes.json()).movies || [];
+        const reviews = (await reviewsRes.json()).reviews || [];
+
+        const movie = movies.find((m) => m.id === id);
+        const review = reviews.find((r) => r.id === id);
+
+        if (!movie) {
+          container.innerHTML = `
+            <h1>Film Not Found</h1>
+            <p>We don't have a review for that film yet.</p>
+          `;
+          return;
+        }
+
+        document.title = `${movie.title} | You Choose Movie Reviews`;
+
+        const rawImage = review && review.image ? review.image : "";
+        const directImageUrl = await resolveImageUrl(rawImage);
+
+        const posterSection = rawImage
+          ? `<div style="margin-block: 1.25rem; width: 50%; margin: 0 auto;">
+               ${
+                 directImageUrl
+                   ? `<img
+                        src="${directImageUrl}"
+                        alt="${movie.title} poster"
+                        style="max-width: 260px; width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; margin-bottom: 0.5rem;"
+                      />`
+                   : ""
+               }
+             </div>
+             `
+          : "";
+
+        const twitterXSection =
+          review && review.twitter_x_review
+            ? `<div class="twitter-x-box style="color: blue;"">
+                 <strong>Twitter/X Review:</strong> ${review.twitter_x_review}
+               </div>`
+            : "";
+
+        const spoilerFreeSection =
+          review && review.spoiler_free_review
+            ? `<section>
+                 <h2 style="color: green;">Spoiler-Free Review</h2>
+                 <p class="review-text">${review.spoiler_free_review}</p>
+               </section>`
+            : "";
+
+        const spoilerFilledSection =
+          review && review.spoiler_filled_review
+            ? `<section style="margin-top: 1.5rem;">
+                 <h2 style="color: red;">Spoiler-Filled Review</h2>
+                 <p class="review-text">${review.spoiler_filled_review}</p>
+               </section>`
+            : "";
+
+        container.innerHTML = `
+          <h1 style="margin-top:0;">${movie.title} (${movie.year})</h1>
+          <div class="meta-grid">
+            <div><strong>Director</strong>${movie.director}</div>
+            <div><strong>Runtime</strong>${movie.runtime_minutes} min</div>
+            <div><strong>Genres</strong>${movie.genres.join(", ")}</div>
+            <div><strong>Rating</strong>${movie.rating.score} (${movie.rating.source})</div>
+          </div>
+          ${posterSection}
+          ${twitterXSection}
+          ${spoilerFreeSection}
+          ${spoilerFilledSection}
+        `;
+      } catch (err) {
+        container.innerHTML = `
+          <h1>Could not load film data</h1>
+          <p>Make sure you are viewing this site on GitHub Pages or a local web server so <code>data/movies.json</code> and <code>data/reviews.json</code> can be loaded.</p>
+        `;
+      }
+    }
+
+    loadFilm();
+  </script>
+</body>
+</html>
